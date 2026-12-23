@@ -1,0 +1,45 @@
+name: Prix du jour
+
+# Fabrique site/prices.json depuis le guide des prix Cardmarket et le publie sur GitHub Pages.
+# Rien n'est enregistré dans l'historique Git : le dépôt garde sa taille.
+
+on:
+  schedule:
+    - cron: "30 4 * * *" # tous les jours à 4 h 30 UTC (Cardmarket publie son guide vers 2 h 45, heure de Paris)
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fichier de prix du jour
+        run: node build.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
