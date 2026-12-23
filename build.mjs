@@ -1,6 +1,8 @@
 // Fabrique le fichier de prix du jour à partir du guide des prix public de Cardmarket.
 // Publie seulement, pour les produits listés dans products.json :
 //   la tendance (trend) et la tendance de la version reverse (trend-holo).
+// Un produit dont une tendance vaut moins du dixième de l'annonce la moins chère (ex. 0,02 € pour une carte
+// en vente à partir de 7 €) n'est pas publié : prix douteux, aucun prix plutôt qu'un prix faux.
 // S'arrête en erreur si le fichier reçu semble incomplet ou trop ancien :
 // le site garde alors le fichier de la veille, rien de faux n'est publié.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -44,6 +46,8 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : n
 
 const p = {};
 let found = 0;
+let doubtful = 0;
+const isDoubtful = (trend, low) => trend !== null && low !== null && trend < low / 10;
 for (const id of products) {
   const g = byId.get(id);
   if (!g) continue;
@@ -51,6 +55,10 @@ for (const id of products) {
   const trend = num(g.trend);
   const trendHolo = num(g['trend-holo']);
   if (trend === null && trendHolo === null) continue;
+  if (isDoubtful(trend, num(g.low)) || isDoubtful(trendHolo, num(g['low-holo']))) {
+    doubtful++;
+    continue;
+  }
   p[id] = [trend, trendHolo];
 }
 
@@ -68,4 +76,4 @@ const out = {
 };
 writeFileSync('site/prices.json', JSON.stringify(out));
 writeFileSync('site/index.html', '<!doctype html><meta charset="utf-8"><title>Prix</title><p>Prix : Cardmarket. Fichier : <a href="prices.json">prices.json</a></p>\n');
-console.log(`${Object.keys(p).length} prix publiés (${found}/${products.length} produits trouvés), guide du ${guide.createdAt}`);
+console.log(`${Object.keys(p).length} prix publiés (${found}/${products.length} produits trouvés, ${doubtful} écartés car douteux), guide du ${guide.createdAt}`);
